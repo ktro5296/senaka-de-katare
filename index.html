@@ -6,6 +6,34 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#d8ccb0">
 <title>背中で語れ！ 振り向かない先生</title>
+<!-- Google アナリティクス(GA4) ここから -->
+<script>
+(function () {
+  var GA_ID = 'G-XXXXXXXX'; // ← 取得した測定IDに置き換える
+  var GAME = 'senaka-de-katare';      // どのゲームの記録か(game_name として送る)
+  var ready = /^G-[A-Z0-9]+$/.test(GA_ID) && GA_ID.indexOf('XXXX') < 0;
+  var debug = /[?&]ga_debug=1/.test(location.search); // URLに ?ga_debug=1 を付けると DebugView に出る
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { dataLayer.push(arguments); };
+  if (ready) {
+    var s = document.createElement('script');
+    s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
+    document.head.appendChild(s);
+    gtag('js', new Date());
+    gtag('config', GA_ID, debug ? { debug_mode: true } : {});
+  }
+  // ゲーム内から ga4Event('game_start', {...}) のように呼ぶ。計測が失敗してもゲームは止めない
+  window.ga4Event = function (name, params) {
+    try {
+      var p = Object.assign({ game_name: GAME }, params || {});
+      if (debug) p.debug_mode = true;
+      if (debug || !ready) console.log('[GA4]', name, p);
+      if (ready) gtag('event', name, p);
+    } catch (e) {}
+  };
+})();
+</script>
+<!-- Google アナリティクス(GA4) ここまで -->
 <meta name="claude:search" content="縦画面のブラウザ用リズムゲーム。黒板に向かって板書を続ける先生が、左右から走ってくる問題児を背を向けたまま裏拳で吹っ飛ばす。画面の左右タップまたは矢印キーでビートに合わせて操作し、PERFECT・GOOD・MISSで判定される。チョーク文字のスコアと教室のイラストで描かれたコミカルな音ゲー。">
 <style>
   html,body{margin:0;height:100%;background:#d8ccb0;overflow:hidden;touch-action:none;
@@ -290,8 +318,10 @@ function audioNow() {
   return actx.currentTime - (actx.outputLatency || actx.baseLatency || 0) - startTime;
 }
 
+let playStartMs = 0; // GA4: プレイ秒数を測る
 function startGame() {
   unlock();
+  playStartMs = performance.now(); ga4Event('game_start');
   if (master) { try { master.gain.cancelScheduledValues(actx.currentTime); master.gain.setTargetAtTime(0, actx.currentTime, 0.02); } catch (e) {} }
   master = actx.createGain(); master.gain.value = 0.75; master.connect(comp);
   buildSong();
@@ -305,6 +335,14 @@ function startGame() {
 }
 function endGame(st) {
   state = st; stateAt = performance.now();
+  ga4Event('game_over', { score: score, max_combo: maxCombo, result: st, perfect: cnt.p, good: cnt.g, miss: cnt.m,
+    play_seconds: Math.round((stateAt - playStartMs) / 1000) });
+  // 自己ベスト(計測用。画面には出していない)
+  let prevBest = 0; try { prevBest = parseInt(localStorage.getItem('senaka_best_score') || '0', 10) || 0; } catch (e) {}
+  if (score > prevBest) {
+    try { localStorage.setItem('senaka_best_score', String(score)); } catch (e) {}
+    if (prevBest > 0) ga4Event('best_update', { score: score, previous_best: prevBest });
+  }
   if (st === 'over') {
     master.gain.setTargetAtTime(0, actx.currentTime, 0.15);
     say('……保健室行ってくる。', 2.5);
@@ -318,7 +356,7 @@ function endGame(st) {
 function press(side) {
   unlock();
   if (state === 'title') { startGame(); return; }
-  if (state === 'over' || state === 'clear') { if (performance.now() - stateAt > 700) startGame(); return; }
+  if (state === 'over' || state === 'clear') { if (performance.now() - stateAt > 700) { ga4Event('retry'); startGame(); } return; }
   const now = audioNow() - USER_OFFSET;
   teacher.punchSide = side; teacher.punchT = clock; btnFlash[si(side)] = 1;
   let best = null, bd = 1e9;
