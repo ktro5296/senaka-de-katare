@@ -20,7 +20,7 @@
 <!-- Google アナリティクス(GA4) ここから -->
 <script>
 (function () {
-  var GA_ID = 'G-XXXXXXXX'; // ← 取得した測定IDに置き換える
+  var GA_ID = 'G-KS512QZTLZ'; // GA4の測定ID
   var GAME = 'senaka-de-katare';      // どのゲームの記録か(game_name として送る)
   var ready = /^G-[A-Z0-9]+$/.test(GA_ID) && GA_ID.indexOf('XXXX') < 0;
   var debug = /[?&]ga_debug=1/.test(location.search); // URLに ?ga_debug=1 を付けると DebugView に出る
@@ -50,10 +50,12 @@
   html,body{margin:0;height:100%;background:#d8ccb0;overflow:hidden;touch-action:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
   canvas{display:block;position:fixed;inset:0}
+  #pv{position:fixed;top:0;right:0;padding:10px 12px;font:12px/1 sans-serif;color:#4a3a26;text-decoration:underline}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<a id="pv" href="privacy.html">アクセス解析について</a>
 <script>
 'use strict';
 /* =========================================================
@@ -380,6 +382,9 @@ function press(side) {
   if (best && bd <= GOOD) hit(best, bd <= PERFECT, now - best.t);
   else whiff(side);
 }
+// 解析の説明リンク：プレイ中は隠し、押してもゲームが始まらないようにする
+const pvLink = document.getElementById('pv');
+for (const ev of ['pointerdown', 'touchstart', 'touchend', 'keydown']) pvLink.addEventListener(ev, e => e.stopPropagation());
 window.addEventListener('pointerdown', e => {
   e.preventDefault();
   press(e.clientX < window.innerWidth / 2 ? -1 : 1);
@@ -1063,6 +1068,7 @@ function frame(ts) {
   const dt = Math.min(0.05, (ts - lastFrame) / 1000); lastFrame = ts;
   update(dt);
   render();
+  const pvShow = state === 'play' ? 'none' : ''; if (pvLink.style.display !== pvShow) pvLink.style.display = pvShow;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
